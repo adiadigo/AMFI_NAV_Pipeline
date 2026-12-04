@@ -1,0 +1,48 @@
+version: 2
+
+# STUDY: each test below compiles to a SELECT that returns the rows BREAKING the
+# rule. Zero rows = pass. That's all a dbt test is. For example, `unique` on
+# nav_id becomes roughly:
+#   select nav_id from <model> where nav_id is not null
+#   group by nav_id having count(*) > 1
+
+models:
+  - name: stg_parser__nav
+    description: Parsed NAVs, renamed and tidied. One row per scheme per date.
+    columns:
+      - name: nav_id
+        description: scheme_code|nav_date. The grain of this model.
+        data_tests: [unique, not_null]
+
+      - name: scheme_code
+        data_tests:
+          - not_null
+          # "Every NAV points to a real scheme."
+          - relationships:
+              to: ref('dim_scheme')
+              field: scheme_code
+
+      - name: nav_date
+        data_tests: [not_null]
+
+      - name: nav_value
+        data_tests: [not_null]
+
+      - name: fund_house_key
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('dim_fund_house')
+              field: fund_house_key
+
+      - name: category_key
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('dim_category')
+              field: category_key
+
+      - name: source_name
+        data_tests:
+          - accepted_values:
+              values: ["navall", "navhistory"]

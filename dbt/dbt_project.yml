@@ -1,0 +1,25 @@
+# dbt_project.yml: the one file that makes this folder a dbt project.
+# STUDY: every key below is a setting, not code. dbt reads it before anything else.
+
+name: amfi_nav
+version: "1.0.0"
+config-version: 2
+
+# Which block in profiles.yml to use for connection settings.
+profile: amfi_nav
+
+model-paths: ["models"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+clean-targets: ["target", "dbt_packages"]
+
+models:
+  amfi_nav:
+    # Folder-level defaults. Every model in models/staging/ inherits these,
+    # so the .sql files themselves stay pure SELECT statements.
+    staging:
+      +materialized: view   # cheap: no data copied, re-reads NAV_PARSED on every query
+      +schema: stg          # -> <target schema>_STG, e.g. DBT_DEV_STG (see profiles.yml)
+    marts:
+      +materialized: table  # dims are read often and change rarely, so store them
+      +schema: marts        # -> e.g. DBT_DEV_MARTS

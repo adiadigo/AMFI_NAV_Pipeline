@@ -6,6 +6,11 @@
 *.key
 *credentials*.csv
 profiles.yml
+# dbt Projects on Snowflake needs this one committed; it holds no credentials
+!dbt/profiles.yml
+
+# run artefacts
+backfill_failed.txt
 
 # python
 __pycache__/

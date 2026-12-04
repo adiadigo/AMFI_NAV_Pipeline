@@ -1,0 +1,34 @@
+# profiles.yml: WHERE the models get built.
+# In dbt Projects on Snowflake you're already signed in, so account and user are
+# ignored (dbt still insists the keys exist). Never put a password here: snow dbt
+# deploy refuses to deploy a profile that contains one.
+#
+# Replace ACCOUNTADMIN and AMFI_WH with the role and warehouse the parser uses.
+#
+# STUDY: a "target" is one named destination. Same SQL files, different schema.
+#   dev -> what you run from the Snowsight workspace  -> DBT_DEV_STG, DBT_DEV_MARTS
+#   ci  -> what GitHub Actions runs on a pull request  -> DBT_CI_STG,  DBT_CI_MARTS
+# This separation is the entire reason ref() exists (see the staging model).
+
+amfi_nav:
+  target: dev
+  outputs:
+    dev:
+      type: snowflake
+      account: "not needed"
+      user: "not needed"
+      role: ACCOUNTADMIN
+      warehouse: AMFI_WH
+      database: AMFI_NAV
+      schema: DBT_DEV
+      threads: 4
+
+    ci:
+      type: snowflake
+      account: "not needed"
+      user: "not needed"
+      role: DBT_CI_ROLE
+      warehouse: AMFI_WH
+      database: AMFI_NAV
+      schema: DBT_CI
+      threads: 4
