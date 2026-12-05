@@ -1,0 +1,12 @@
+amfi_nav:
+  target: ci
+  outputs:
+    ci:
+      type: snowflake
+      account: "not needed"
+      user: "not needed"
+      role: DBT_CI_ROLE
+      warehouse: AMFI_WH
+      database: AMFI_NAV
+      schema: DBT_CI
+      threads: 4
