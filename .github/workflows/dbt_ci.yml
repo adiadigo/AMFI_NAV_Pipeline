@@ -54,7 +54,7 @@ jobs:
         run: snow connection test $CONN
 
       - name: Deploy this PR's dbt project as AMFI_DBT_CI
-        run: snow dbt deploy AMFI_DBT_CI --source dbt $CONN
+        run: snow dbt deploy AMFI_DBT_CI --source dbt --profiles-dir ci $CONN
 
       - name: Build and test (target ci)
         # Order matters: Snowflake CLI options, then the object name, then the
