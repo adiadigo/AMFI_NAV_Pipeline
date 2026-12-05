@@ -17,8 +17,8 @@ amfi_nav:
       type: snowflake
       account: "not needed"
       user: "not needed"
-      role: <YOUR_ROLE>
-      warehouse: <YOUR_WH>
+      role: ACCOUNTADMIN
+      warehouse: AMFI_WH
       database: AMFI_NAV
       schema: DBT_DEV
       threads: 4
