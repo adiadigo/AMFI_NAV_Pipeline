@@ -15,10 +15,10 @@ This is a work in progress, updated as each stage ships. Progress is posted on L
 | Stage | What | Status |
 |---|---|---|
 | 0 | Foundations: study the file, load it by hand, build the first tables | Done |
-| 1 | Ingestion: extractor, S3, Snowpipe auto-ingest into a raw table | In progress |
-| 2 | Staging: parse raw lines into typed tables, quarantine bad rows | Planned |
-| 3 | Modeling: dbt star schema, SCD2 history, tests, docs | Planned |
-| 4 | Orchestration: Airflow DAG with retries, alerts and backfill | Planned |
+| 1 | Ingestion: extractor, S3, Snowpipe auto-ingest into a raw table | Done |
+| 2 | Staging: parse raw lines into typed tables, quarantine bad rows | Done |
+| 3 | Modeling: dbt star schema, SCD2 history, tests, docs | Done |
+| 4 | Orchestration: Airflow DAG with retries, alerts and backfill | Dropped |
 | 5 | Serving: Dynamic Tables for returns and rankings, Streamlit app | Planned |
 | 6 | Hardening: roles, masking, row access, cost report, CI/CD | Planned |
 | 7 | AI layer: Cortex Analyst, Cortex Search over SEBI documents, Cortex Agent | Planned |
