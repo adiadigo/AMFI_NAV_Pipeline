@@ -45,4 +45,4 @@ models:
       - name: source_name
         data_tests:
           - accepted_values:
-              values: ["navall" "navhistory"]
+              values: ["navall", "navhistory"]
