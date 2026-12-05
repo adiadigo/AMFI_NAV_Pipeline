@@ -6,6 +6,8 @@
 *.key
 *credentials*.csv
 profiles.yml
+0001-Reorganise-repo-for-the-Git-workspace-and-add-the-db.patch
+
 # dbt Projects on Snowflake needs this one committed; it holds no credentials
 !dbt/profiles.yml
 
