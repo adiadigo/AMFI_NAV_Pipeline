@@ -43,6 +43,7 @@ models:
               field: category_key
 
       - name: source_name
+        description: Which file the row came from (navall = daily, navhistory = backfill).
         data_tests:
           - accepted_values:
               values: ["navall", "navhistory"]
