@@ -1,0 +1,62 @@
+# dbt CI: on every pull request that touches dbt/, deploy the PR's version of the
+# project into Snowflake and run `dbt build` (models + tests) against the ci target.
+# A failing test fails the check, so a broken model can't be merged unnoticed.
+#
+# STUDY: no dbt is installed here. The runner only needs the Snowflake CLI:
+#   snow dbt deploy  -> uploads dbt/ and creates/updates a DBT PROJECT object
+#   snow dbt execute -> runs a dbt command INSIDE Snowflake on that object
+# The PR gets its own object (AMFI_DBT_CI) and its own schemas (DBT_CI_*), so a
+# half-finished PR never overwrites what you built in dev.
+
+name: dbt CI
+
+on:
+  pull_request:
+    branches: [main]            # change if your default branch is called something else
+    paths:
+      - "dbt/**"
+      - ".github/workflows/dbt_ci.yml"
+  workflow_dispatch:            # lets you run it by hand from the Actions tab
+
+# All PRs share the DBT_CI_* schemas, so never run two builds at once.
+concurrency:
+  group: dbt-ci
+  cancel-in-progress: false
+
+jobs:
+  dbt-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # Read by the CLI's temporary connection (-x): key-pair sign-in, no password.
+      SNOWFLAKE_AUTHENTICATOR: SNOWFLAKE_JWT
+      SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+      SNOWFLAKE_USER: ${{ secrets.SNOWFLAKE_CI_USER }}
+      SNOWFLAKE_PRIVATE_KEY_RAW: ${{ secrets.SNOWFLAKE_CI_PRIVATE_KEY }}
+      CONN: >-
+        -x
+        --role DBT_CI_ROLE
+        --warehouse ${{ vars.SNOWFLAKE_WAREHOUSE }}
+        --database AMFI_NAV
+        --schema DBT_PROJECTS
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Snowflake CLI
+        run: pip install "snowflake-cli>=3.13"
+
+      - name: Check the connection
+        run: snow connection test $CONN
+
+      - name: Deploy this PR's dbt project as AMFI_DBT_CI
+        run: snow dbt deploy AMFI_DBT_CI --source dbt $CONN
+
+      - name: Build and test (target ci)
+        # Order matters: Snowflake CLI options, then the object name, then the
+        # dbt command and its own flags.
+        run: snow dbt execute $CONN AMFI_DBT_CI build --target ci

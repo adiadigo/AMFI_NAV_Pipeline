@@ -6,6 +6,7 @@
 *.key
 *credentials*.csv
 profiles.yml
+!dbt/profiles.yml
 
 # python
 __pycache__/

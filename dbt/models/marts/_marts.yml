@@ -1,0 +1,38 @@
+version: 2
+
+models:
+  - name: dim_fund_house
+    description: One row per fund house (AMC).
+    columns:
+      - name: fund_house_key
+        data_tests: [unique, not_null]
+      - name: fund_house_name
+        data_tests: [not_null]
+
+  - name: dim_category
+    description: One row per (scheme_type, category).
+    columns:
+      - name: category_key
+        data_tests: [unique, not_null]
+      - name: category_name
+        data_tests: [not_null]
+
+  - name: dim_scheme
+    description: One row per scheme_code with its latest attributes (Type 1 for now).
+    columns:
+      - name: scheme_code
+        data_tests: [unique, not_null]
+      - name: scheme_name
+        data_tests: [not_null]
+      - name: fund_house_key
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('dim_fund_house')
+              field: fund_house_key
+      - name: category_key
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('dim_category')
+              field: category_key

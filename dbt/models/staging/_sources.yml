@@ -1,0 +1,23 @@
+version: 2
+
+# A source = a table dbt did NOT build but reads from. Declaring it here means
+# models say {{ source('parser', 'nav_parsed') }} instead of hard-coding
+# AMFI_NAV.STAGING.NAV_PARSED, so the location lives in exactly one place,
+# and the parser table shows up as the leftmost box in the lineage graph.
+
+sources:
+  - name: parser
+    description: Output of the Stage 2 parser (stream + task + PARSE_NAV procedure).
+    database: AMFI_NAV
+    schema: STAGING
+    tables:
+      - name: nav_parsed
+        identifier: NAV_PARSED
+        description: One row per (scheme_code, nav_date); most recently loaded file wins.
+        columns:
+          - name: scheme_code
+            data_tests: [not_null]
+          - name: nav_date
+            data_tests: [not_null]
+          - name: nav
+            data_tests: [not_null]
