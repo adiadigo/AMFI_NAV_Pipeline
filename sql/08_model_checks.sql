@@ -6,6 +6,12 @@ USE DATABASE AMFI_NAV;
 USE SCHEMA DBT_DEV_MARTS;
 
 
+SELECT day_name, ROUND(AVG(schemes_with_nav)) AS avg_schemes
+FROM DIM_DATE
+WHERE date_key >= DATEADD(day, -60, CURRENT_DATE()) AND schemes_with_nav > 0
+GROUP BY day_name
+ORDER BY avg_schemes DESC;
+
 -- 1. Fact = staging. Expect the two numbers to be equal.
 SELECT
     (SELECT COUNT(*) FROM AMFI_NAV.DBT_DEV_STG.STG_PARSER__NAV) AS staging_rows,

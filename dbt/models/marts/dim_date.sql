@@ -9,10 +9,11 @@
 --      holiday is a row with is_trading_day = false.
 --
 -- is_trading_day is learned from the data, not from an exchange holiday list:
--- a day counts when at least half the usual number of schemes published a NAV.
+-- a day counts when at least half as many schemes published a NAV as on the
+-- busiest day.
 -- Why not "any NAV at all"? Liquid and overnight funds publish NAVs on some
 -- weekends and holidays too, so "any NAV" would mark Sundays as trading days.
--- Future dates are NULL: unknown, not false.
+-- Dates before real coverage starts, and future dates, are NULL: unknown, not false.
 
 with nav_days as (
 
@@ -30,9 +31,24 @@ bounds as (
         min(nav_date)                                       as first_date,
         max(nav_date)                                       as last_nav_date,
         last_day(dateadd(year, 1, current_date()), 'year')  as end_date,
-        -- The "usual" count. MEDIAN ignores the few odd weekend days.
-        median(schemes_with_nav)                            as typical_schemes
+        -- The busiest day. A day can't have more rows than there are schemes,
+        -- so old leftover dates can't drag this number around.
+        -- (A median was tried first: hundreds of old dates holding 1-3 stale rows
+        -- each outnumbered the real days, pulled the median down to ~3, and every
+        -- weekend with a few liquid-fund NAVs passed as a trading day.)
+        max(schemes_with_nav)                               as busiest_day_schemes
     from nav_days
+
+),
+
+-- Real coverage starts at the first day with a full set of NAVs. Earlier dates
+-- exist only because closed schemes keep their last NAV date (2008, 2015, ...).
+coverage as (
+
+    select min(n.nav_date)                                  as coverage_start
+    from nav_days n
+    cross join bounds b
+    where n.schemes_with_nav >= 0.5 * b.busiest_day_schemes
 
 ),
 
@@ -55,11 +71,13 @@ days as (
         s.date_key,
         coalesce(n.schemes_with_nav, 0)                     as schemes_with_nav,
         case
-            when s.date_key > b.last_nav_date then null     -- no data yet
-            else coalesce(n.schemes_with_nav, 0) >= 0.5 * b.typical_schemes
+            when s.date_key < c.coverage_start or s.date_key > b.last_nav_date
+                then null                                   -- no real data: unknown
+            else coalesce(n.schemes_with_nav, 0) >= 0.5 * b.busiest_day_schemes
         end                                                 as is_trading_day
     from spine s
     cross join bounds b
+    cross join coverage c
     left join nav_days n on n.nav_date = s.date_key
     where s.date_key <= b.end_date
 

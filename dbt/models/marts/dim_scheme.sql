@@ -17,7 +17,7 @@
 -- for EVERY scheme, on the day the daily feed took over. So each row is compared
 -- only with the previous row FROM THE SAME FILE TYPE (partition by source_name).
 -- Cost of this choice: a real rename on exactly the switch day goes unseen.
---
+--  
 -- Tracked (a change makes a new version): name, category, fund house.
 -- Not tracked (latest value in the version is kept): plan, option, ISINs.
 -- A scheme code is one plan + option, so those shouldn't change; when they
