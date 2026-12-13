@@ -17,12 +17,32 @@ models:
       - name: category_name
         data_tests: [not_null]
 
-  - name: dim_scheme
-    description: One row per scheme_code with its latest attributes (Type 1 for now).
+  - name: dim_date
+    description: >
+      One row per calendar day, from the first NAV date to the end of next year.
+      is_trading_day is learned from the data (at least half the usual number of
+      schemes published a NAV); NULL for future dates.
     columns:
-      - name: scheme_code
+      - name: date_key
         data_tests: [unique, not_null]
+
+  - name: dim_scheme
+    description: >
+      SCD Type 2. One row per version of a scheme; a new version starts when the
+      name, category or fund house changes. Built from NAV history, not a snapshot.
+    columns:
+      - name: scheme_version_key
+        description: md5(scheme_code|valid_from). The grain of this model.
+        data_tests: [unique, not_null]
+      - name: scheme_code
+        # No `unique` any more: a renamed scheme has several rows.
+        # tests/assert_one_current_version_per_scheme.sql checks the new rule.
+        data_tests: [not_null]
       - name: scheme_name
+        data_tests: [not_null]
+      - name: valid_from
+        data_tests: [not_null]
+      - name: valid_to
         data_tests: [not_null]
       - name: fund_house_key
         data_tests:
@@ -36,3 +56,86 @@ models:
           - relationships:
               to: ref('dim_category')
               field: category_key
+
+  - name: fct_nav_daily
+    description: One NAV per scheme per day, linked to the scheme version true on that date.
+    columns:
+      - name: nav_id
+        description: scheme_code|nav_date. The grain.
+        data_tests: [unique, not_null]
+      - name: nav_value
+        data_tests: [not_null]
+      - name: nav_date
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('dim_date')
+              field: date_key
+      - name: scheme_version_key
+        data_tests:
+          - not_null      # NULL = no version covers this date (the LEFT JOIN found nothing)
+          - relationships:
+              to: ref('dim_scheme')
+              field: scheme_version_key
+      - name: fund_house_key
+        data_tests:
+          - relationships:
+              to: ref('dim_fund_house')
+              field: fund_house_key
+      - name: category_key
+        data_tests:
+          - relationships:
+              to: ref('dim_category')
+              field: category_key
+
+# STUDY: data tests (above) check the REAL data after a model is built.
+# Unit tests (below) check the LOGIC before it's built, on a few fake rows you
+# write by hand. dbt swaps ref('stg_parser__nav') for these rows, runs the
+# model's SQL on them, and compares the result to `expect`. Columns you leave
+# out are NULL. `dbt build` runs them automatically, before building dim_scheme.
+unit_tests:
+  - name: dim_scheme_rename_creates_new_version
+    description: >
+      A rename inside the history file starts a new version. The switch from the
+      history file to the daily file (different name format) must NOT.
+    model: dim_scheme
+    given:
+      - input: ref('stg_parser__nav')
+        rows:
+          - {scheme_code: 100, nav_date: "2025-01-01", source_name: navhistory, fund_house_key: fh1, category_key: c1, scheme_full_name: "ABC Multi Cap Fund - Growth"}
+          - {scheme_code: 100, nav_date: "2025-01-02", source_name: navhistory, fund_house_key: fh1, category_key: c1, scheme_full_name: "ABC Multi Cap Fund - Growth"}
+          - {scheme_code: 100, nav_date: "2025-01-06", source_name: navhistory, fund_house_key: fh1, category_key: c1, scheme_full_name: "ABC Flexi Cap Fund - Growth"}
+          - {scheme_code: 100, nav_date: "2025-01-07", source_name: navall, fund_house_key: fh1, category_key: c1, scheme_base_name: "ABC Flexi Cap Fund", plan_name: "DIRECT PLAN", option_name: "GROWTH OPTION"}
+          - {scheme_code: 100, nav_date: "2025-01-08", source_name: navall, fund_house_key: fh1, category_key: c1, scheme_base_name: "ABC Flexi Cap Fund", plan_name: "DIRECT PLAN", option_name: "GROWTH OPTION"}
+    expect:
+      rows:
+        - {scheme_code: 100, version_number: 1, scheme_name: "ABC Multi Cap Fund - Growth", valid_from: "2025-01-01", valid_to: "2025-01-05", is_current: false}
+        - {scheme_code: 100, version_number: 2, scheme_name: "ABC Flexi Cap Fund - Growth", valid_from: "2025-01-06", valid_to: "9999-12-31", is_current: true}
+
+  - name: dim_scheme_category_round_trip_is_three_versions
+    description: Mid Cap -> Large Cap -> back to Mid Cap is three versions, not two.
+    model: dim_scheme
+    given:
+      - input: ref('stg_parser__nav')
+        rows:
+          - {scheme_code: 200, nav_date: "2025-05-30", source_name: navhistory, fund_house_key: fh1, category_key: mid,   scheme_full_name: "XYZ Fund"}
+          - {scheme_code: 200, nav_date: "2025-06-02", source_name: navhistory, fund_house_key: fh1, category_key: large, scheme_full_name: "XYZ Fund"}
+          - {scheme_code: 200, nav_date: "2025-09-01", source_name: navhistory, fund_house_key: fh1, category_key: mid,   scheme_full_name: "XYZ Fund"}
+    expect:
+      rows:
+        - {scheme_code: 200, version_number: 1, category_key: mid,   valid_from: "2025-05-30", valid_to: "2025-06-01"}
+        - {scheme_code: 200, version_number: 2, category_key: large, valid_from: "2025-06-02", valid_to: "2025-08-31"}
+        - {scheme_code: 200, version_number: 3, category_key: mid,   valid_from: "2025-09-01", valid_to: "9999-12-31"}
+
+  - name: dim_scheme_blanks_and_case_are_not_renames
+    description: A missing name for a day, or a case-only difference, keeps one version.
+    model: dim_scheme
+    given:
+      - input: ref('stg_parser__nav')
+        rows:
+          - {scheme_code: 300, nav_date: "2025-03-03", source_name: navall, fund_house_key: fh1, category_key: c1, scheme_base_name: "PQR Liquid Fund", plan_name: "REGULAR PLAN", option_name: "GROWTH OPTION"}
+          - {scheme_code: 300, nav_date: "2025-03-04", source_name: navall, fund_house_key: fh1, category_key: c1, plan_name: "REGULAR PLAN", option_name: "GROWTH OPTION"}
+          - {scheme_code: 300, nav_date: "2025-03-05", source_name: navall, fund_house_key: fh1, category_key: c1, scheme_base_name: "PQR LIQUID  FUND", plan_name: "REGULAR PLAN", option_name: "GROWTH OPTION"}
+    expect:
+      rows:
+        - {scheme_code: 300, version_number: 1, scheme_name: "PQR LIQUID  FUND - Regular Plan - Growth Option", valid_from: "2025-03-03", is_current: true}
